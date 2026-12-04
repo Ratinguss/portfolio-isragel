@@ -15,45 +15,21 @@ const REEL = [
     { id: '1pvcQjL6ou0waxaNLKj4oJZ29mF6c02i4', title: 'UGC ad — Batch 01 · 02', batch: 'Botanix Hair · the first batch' },
 ];
 
-const thumb = (id, w = 960) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
 const previewUrl = id => `https://drive.google.com/file/d/${id}/preview`;
 const viewUrl = id => `https://drive.google.com/file/d/${id}/view?usp=sharing`;
 
-// Click-to-load player: shows a thumbnail first, swaps in Drive's player on click
-// (keeps the page fast — no heavy iframes until someone wants to watch).
-function mountPlayer(el, id, title, playNow = false, onPlay) {
-    el.innerHTML = '';
-    if (playNow) {
-        el.innerHTML = `<div class="player-loading">loading…</div>
-            <iframe src="${previewUrl(id)}" title="${title}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-        return;
-    }
-    const btn = document.createElement('button');
-    btn.className = 'player-cover';
-    btn.setAttribute('aria-label', `Play ${title}`);
-    btn.innerHTML = `<div class="fallback"></div>
-        <img src="${thumb(id, el.classList.contains('wide') ? 1280 : 640)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
-        <span class="play-btn">▶</span>
-        ${el.classList.contains('wide') ? `<span class="player-label">${title}</span>` : ''}`;
-    btn.addEventListener('click', () => {
-        mountPlayer(el, id, title, true);
-        if (onPlay) onPlay();
-    });
-    el.appendChild(btn);
+// Embedded Drive player: the video preview shows right on the page.
+// loading="lazy" means each player only loads as it scrolls into view.
+function mountPlayer(el, id, title) {
+    el.innerHTML = `<div class="player-loading">loading…</div>
+        <iframe src="${previewUrl(id)}" title="${title}" loading="lazy"
+                allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 }
 
-// ── Reel shelf (vertical 9:16 ads, play in place, one at a time) ──
+// ── Reel shelf (vertical 9:16 ads, embedded and ready to play) ──
 (function () {
     const shelf = document.getElementById('reelShelf');
     if (!shelf) return;
-    const cards = [];
-
-    const stopOthers = keep => cards.forEach(c => {
-        if (c !== keep && c.card.classList.contains('playing')) {
-            c.card.classList.remove('playing');
-            c.mount(false); // swapping the iframe out stops its playback
-        }
-    });
 
     REEL.forEach((v, i) => {
         const card = document.createElement('article');
@@ -61,18 +37,8 @@ function mountPlayer(el, id, title, playNow = false, onPlay) {
         card.setAttribute('role', 'listitem');
         card.innerHTML = `<div class="player"></div>
             <div class="reel-cap"><a href="${viewUrl(v.id)}" target="_blank" rel="noopener">Drive ↗</a>
-            <strong>${v.title}</strong><span>${v.batch}</span></div>`;
-        const playerEl = card.querySelector('.player');
-        const entry = { card };
-        entry.mount = play => {
-            mountPlayer(playerEl, v.id, v.title, play, () => { stopOthers(entry); card.classList.add('playing'); });
-            const n = document.createElement('span');
-            n.className = 'reel-num';
-            n.textContent = String(i + 1).padStart(2, '0');
-            playerEl.appendChild(n);
-        };
-        entry.mount(false);
-        cards.push(entry);
+            <strong><span class="reel-idx">${String(i + 1).padStart(2, '0')}</span> ${v.title}</strong><span>${v.batch}</span></div>`;
+        mountPlayer(card.querySelector('.player'), v.id, v.title);
         shelf.appendChild(card);
     });
 
