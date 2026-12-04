@@ -18,34 +18,66 @@ const REEL = [
 const previewUrl = id => `https://drive.google.com/file/d/${id}/preview`;
 const viewUrl = id => `https://drive.google.com/file/d/${id}/view?usp=sharing`;
 
+// Personal brand (Rico & Corvin) — embedded without any Drive links.
+const BRAND = [
+    { id: '1hzRFtHjX6i8NgiOYMPmpPZ7in7-ZWF2J', title: 'Charm Price' },
+    { id: '1o9bT3TSVWiJxI77ZxIOavZlwUpIBfPAo', title: 'Sale Trap' },
+    { id: '19valkvfLCxgaFlElB4pwIXu-y5nm5wpM', title: 'Hidden Fees' },
+    { id: '1TKDlDEMZleG0XnSo7VGbZXdpW4jSz0uF', title: 'Free Sample Psychology' },
+    { id: '1Z6y6qgl7uEyeQBBSoCas2qeaVmQSDoAb', title: 'Red Tag Psychology' },
+    { id: '1XIDIOWX70hhnNVfFnJjtmsJaGeeBFtOe', title: 'Only 2 Left' },
+    { id: '1Dm0dEtvuUctdQOWCAM15caHeTJkJuz9I', title: 'The Middle Option' },
+    { id: '1zY9mBGEfDY7IM0RSLIeXYvQvJFqsY1eF', title: 'Supersize' },
+    { id: '1n8dzIYIT9itwWpfuc1mKBqep4ao0CAvy', title: 'Large Popcorn' },
+    { id: '1ms-8-kIz_GnNJMxRIgQWMDAdQr26jAOA', title: 'Free Trial and Forget' },
+    { id: '1-9nNyBXB-wXpbfcWx8xfw842L5NOD0uf', title: 'Free Stamps' },
+    { id: '1ODR4yad6y-cV_4ZHJxVoZTYfr6Ghq5GR', title: 'Low Fat' },
+    { id: '1wMX-i6ZbY-xH0h5kf6dzTBv2C07PzFuG', title: 'Lightbulbs' },
+    { id: '14W3Luj2ay28x7gbyZcUo1ptPPW3bjk4l', title: 'The Budget Episode' },
+    { id: '1AwaBiE_c7OISOPJKLjCQGfAc6FO48QYn', title: 'The Learner Episode' },
+    { id: '15PzAWrILjczY4I64_BPyjmLkqZtPXTWk', title: 'Raise Spend' },
+    { id: '1-njOp019V_EBWhojsVKIAhy6J6vFoVxF', title: 'Debt' },
+    { id: '1wgBPD0aZDmfbpcbMVaUfKMfI16lyu1OW', title: 'Rent is a Loss' },
+    { id: '1z4rcir2sRE56U-bDT_MkbliaqXLakEQ0', title: 'Rent Receipts' },
+    { id: '17WcRHTXDNpHjdr7MUyGlg2uaSM-4NpM0', title: 'The Ring' },
+    { id: '1P-98z8XLFjDgVOgPwqQd8rz-xAdMdU34', title: 'Fresno Drop' },
+    { id: '1YlRVzs87fJX4kTd_Bnxn3zA0AKdmDWJF', title: 'Tips' },
+];
+
 // Embedded Drive player: the video preview shows right on the page.
 // loading="lazy" means each player only loads as it scrolls into view.
-function mountPlayer(el, id, title) {
+// locked = adds a shield over Drive's "open in new window" button.
+function mountPlayer(el, id, title, locked = false) {
     el.innerHTML = `<div class="player-loading">loading…</div>
         <iframe src="${previewUrl(id)}" title="${title}" loading="lazy"
-                allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+                allow="autoplay; fullscreen" allowfullscreen></iframe>
+        ${locked ? '<span class="popout-shield" aria-hidden="true"></span>' : ''}`;
 }
 
-// ── Reel shelf (vertical 9:16 ads, embedded and ready to play) ──
-(function () {
-    const shelf = document.getElementById('reelShelf');
+// Shelves of vertical (9:16) videos, embedded and ready to play
+function buildShelf(shelfId, items, { locked = false, sub } = {}) {
+    const shelf = document.getElementById(shelfId);
     if (!shelf) return;
-
-    REEL.forEach((v, i) => {
+    items.forEach((v, i) => {
         const card = document.createElement('article');
         card.className = 'reel-card';
         card.setAttribute('role', 'listitem');
-        card.innerHTML = `<div class="player"></div>
-            <div class="reel-cap"><a href="${viewUrl(v.id)}" target="_blank" rel="noopener">Drive ↗</a>
-            <strong><span class="reel-idx">${String(i + 1).padStart(2, '0')}</span> ${v.title}</strong><span>${v.batch}</span></div>`;
-        mountPlayer(card.querySelector('.player'), v.id, v.title);
+        card.innerHTML = `<div class="player${locked ? ' locked' : ''}"></div>
+            <div class="reel-cap">${locked ? '' : `<a href="${viewUrl(v.id)}" target="_blank" rel="noopener">Drive ↗</a>`}
+            <strong><span class="reel-idx">${String(i + 1).padStart(2, '0')}</span> ${v.title}</strong><span>${sub ? sub(v) : v.batch}</span></div>`;
+        mountPlayer(card.querySelector('.player'), v.id, v.title, locked);
         shelf.appendChild(card);
     });
+}
 
-    const step = () => (shelf.querySelector('.reel-card')?.offsetWidth || 260) * 2;
-    document.getElementById('reelPrev')?.addEventListener('click', () => shelf.scrollBy({ left: -step(), behavior: 'smooth' }));
-    document.getElementById('reelNext')?.addEventListener('click', () => shelf.scrollBy({ left: step(), behavior: 'smooth' }));
-})();
+buildShelf('reelShelf', REEL);
+buildShelf('brandShelf', BRAND, { locked: true, sub: () => 'Rico & Corvin' });
+
+document.querySelectorAll('.arrow[data-shelf]').forEach(btn => btn.addEventListener('click', () => {
+    const shelf = document.getElementById(btn.dataset.shelf);
+    const step = (shelf.querySelector('.reel-card')?.offsetWidth || 260) * 2;
+    shelf.scrollBy({ left: step * +btn.dataset.dir, behavior: 'smooth' });
+}));
 
 // Stand-alone players (e.g. the workflow walkthrough)
 document.querySelectorAll('.player[data-video]').forEach(el =>
